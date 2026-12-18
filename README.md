@@ -565,3 +565,16 @@ Firebase Hosting은 정적 파일을 배포합니다. GitHub의 `main` 브랜치
     - 수정된 정적 리소스(`styles.css`, `classroom.css`, `mobile-responsive.css`, `app.js`) 캐시 버전을 `?v=20261123.1`로 갱신
 - **검증 결과**:
   - `node --check app.js`: 구문 오류 없이 정상 통과 (exit code 0)
+
+## [2026-12-18 13:27] 업데이트 이력 (Commit ID: aedd7f6)
+- **수정 내용**:
+  - **수업 중 학습 태도 화면 인쇄 버튼 및 인쇄 옵션 모달 구현 (`app.js`, `index.html`)**:
+    - `#lesson .lesson-toolbar`의 `전체 화면 ⛶` 버튼 우측에 `🖨 인쇄` 버튼(`#lessonPrintButton`)을 추가해 일반 모드와 전체 화면 모드 어디서나 즉시 인쇄 설정 모달을 열 수 있도록 구현
+    - 인쇄 설정 모달(`openLessonPrintModal`)에서 ① 출력 범위(**좌석표 전체 화면** / **진도·출결 요약 포함**), ② 용지 방향(**A4 가로 권장** / **A4 세로**), ③ **당일 출결 상태 표시 여부**(체크 해제 시 게시판 부착용 순수 좌석표)를 선택하고 `localStorage`(`attendanceBook:printOptions`)에 저장하도록 구성
+    - `executeLessonPrint()`에서 브라우저 전체 화면 API(`document.fullscreenElement`) 활성 시 안전하게 해제 후 2프레임 대기해 `window.print()`를 실행하며, `beforeprint`/`afterprint` 리스너로 `Ctrl+P` 단축키 인쇄 및 인쇄 후 화면 배경 좌표 재정렬(`placeBackdrops`) 대응
+  - **전용 인쇄 스타일시트 및 반응형 툴바 반영 (`lesson-print.css`, `classroom.css`, `mobile-responsive.css`, `index.html`)**:
+    - `lesson-print.css`를 신규 추가해 사이드바·상단바·툴바·모달·토스트 숨김, `print-color-adjust: exact` 색상 보존, `body.lesson-focus-mode` 인쇄 오버라이드, 시점별 교탁 위치(선생님 시점 하단 / 학생 시점 상단) 및 180° 반전 유지 적용
+    - 인쇄 시 모둠(`.group-0`~`.group-8`)·분단(`.division-0`~`.division-2`)·시험(`.exam-0`~`.exam-5`) 배경이 용지 폭에서 틀어지지 않도록 `@media print`에서 CSS Grid 라인 기반 고정 정렬 적용
+    - `#lesson #lessonPrintButton` 높이와 반응형 브레이크포인트(`821~1100px`, `<=820px`, `<=560px`) 툴바 래핑 순서(`order`) 조정 및 캐시 버스팅 버전(`?v=20261218.1`) 갱신
+- **검증 결과**:
+  - `node --check app.js`: 구문 오류 없이 정상 통과 (exit code 0)
