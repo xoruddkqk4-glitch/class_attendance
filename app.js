@@ -79,6 +79,209 @@ const ranges=[['1주일',7],['2주일',14],['1달',30],['1학기 초',null],['2�
 const excelButton=document.createElement('button');excelButton.id='excelButton';excelButton.className='secondary-button';excelButton.textContent='엑셀로 저장';$('#filterRecords').after(excelButton);excelButton.onclick=async()=>{let filters=recordFilters(),rows=recordRows(filters),targetClasses=(filters.classIds&&filters.classIds.length>0)?state.classes.filter(c=>filters.classIds.includes(c.id)):state.classes,exportClassName=targetClasses.length===1?targetClasses[0].name:(targetClasses.length===state.classes.length?'전체 학급':`${targetClasses[0]?.name||cls().name} 외 ${targetClasses.length-1}개 학급`),startDate=$('#startDate').value,endDate=$('#endDate').value,payload={className:exportClassName,startDate,endDate,rows},button=excelButton;button.disabled=true;button.textContent='엑셀 생성 중…';try{let blob;if(window.ClassAttendanceExcel&&typeof window.ClassAttendanceExcel.buildAttendanceWorkbookBytes==='function'){let bytes=window.ClassAttendanceExcel.buildAttendanceWorkbookBytes(payload);blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}else{if(location.protocol==='file:'){alert('엑셀 내보내기 모듈을 불러오지 못했습니다. node server.js 실행 후 http://localhost:8080에서 열어 주세요.');return}let response=await fetch('/export.xlsx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!response.ok)throw Error();blob=await response.blob()}let link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=`${exportClassName}-수업기록-${startDate}_${endDate}.xlsx`;link.click();URL.revokeObjectURL(link.href)}catch{alert('엑셀 파일 생성에 실패했습니다. 다시 시도해 주세요.')}finally{button.disabled=false;button.textContent='엑셀로 저장'}};
 const fullButton=document.createElement('button');fullButton.id='fullscreenButton';fullButton.className='top-action';fullButton.textContent='전체 화면 ⛶';$('.perspective-switch').after(fullButton);const updateFullscreenButton=()=>{let expanded=!!document.fullscreenElement||document.body.classList.contains('lesson-focus-mode');fullButton.textContent=expanded?'전체 화면 닫기':'전체 화면 ⛶'};fullButton.onclick=async()=>{let lesson=$('#lesson');if(document.fullscreenElement){await document.exitFullscreen();return}if(document.body.classList.contains('lesson-focus-mode')){document.body.classList.remove('lesson-focus-mode');updateFullscreenButton();return}if(lesson.requestFullscreen){try{await lesson.requestFullscreen();return}catch{}}document.body.classList.add('lesson-focus-mode');updateFullscreenButton()};document.addEventListener('fullscreenchange',updateFullscreenButton);
 const modalHome=$('#modal').parentNode,moveModalIntoLesson=()=>{$('#lesson').append($('#modal'))},restoreModalHome=()=>{let dialog=$('#modal');if(!dialog.open)modalHome.append(dialog)};fullButton.addEventListener('click',()=>{let opening=!document.fullscreenElement&&!document.body.classList.contains('lesson-focus-mode');if(opening)moveModalIntoLesson();setTimeout(()=>{if(!document.fullscreenElement&&!document.body.classList.contains('lesson-focus-mode'))restoreModalHome()},0)},true);document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)restoreModalHome()});$('#modal').addEventListener('close',restoreModalHome);
+const LESSON_PRINT_OPTIONS_KEY='attendanceBook:printOptions';
+const loadLessonPrintOptions=()=>{
+  const defaults={scope:'seating',showAttendance:true,orientation:'landscape'};
+  try{
+    let raw=localStorage.getItem(LESSON_PRINT_OPTIONS_KEY);
+    if(!raw)return defaults;
+    let parsed=JSON.parse(raw);
+    return {
+      scope:parsed?.scope==='full'?'full':'seating',
+      showAttendance:typeof parsed?.showAttendance==='boolean'?parsed.showAttendance:true,
+      orientation:parsed?.orientation==='portrait'?'portrait':'landscape'
+    };
+  }catch{
+    return defaults;
+  }
+};
+let lessonPrintOptions=loadLessonPrintOptions();
+const saveLessonPrintOptions=options=>{
+  try{localStorage.setItem(LESSON_PRINT_OPTIONS_KEY,JSON.stringify(options))}catch{}
+};
+const printButton=document.createElement('button');
+printButton.id='lessonPrintButton';
+printButton.className='top-action';
+printButton.type='button';
+printButton.textContent='🖨 인쇄';
+printButton.setAttribute('aria-label','수업 화면 인쇄 설정');
+fullButton.after(printButton);
+const ensureLessonPrintPageStyle=orientation=>{
+  let styleEl=$('#lessonPrintPageStyle');
+  if(!styleEl){
+    styleEl=document.createElement('style');
+    styleEl.id='lessonPrintPageStyle';
+    document.head.appendChild(styleEl);
+  }
+  const pageOrientation=orientation==='portrait'?'portrait':'landscape';
+  styleEl.textContent=`@page { size: A4 ${pageOrientation}; margin: 10mm; }`;
+};
+const getLessonPrintHeaderEl=()=>{
+  let header=$('#lessonPrintHeader');
+  if(!header){
+    header=document.createElement('div');
+    header.id='lessonPrintHeader';
+    header.className='lesson-print-header';
+    header.setAttribute('aria-hidden','true');
+    $('#lessonClassroom').before(header);
+  }
+  return header;
+};
+const renderLessonPrintHeader=(options=lessonPrintOptions)=>{
+  const c=cls();
+  if(!c)return;
+  const header=getLessonPrintHeaderEl();
+  const formationLabels={group:'모둠 대형',division:'분단 대형',exam:'시험 대형'};
+  const formationLabel=formationLabels[c.layout?.formation]||'시험 대형';
+  const perspectiveLabel=perspective==='student'?'학생 시점':'선생님 시점';
+  const lessonEl=$('#lesson');
+  const progressMap=c.progress||{};
+  const currentProgress=progressMap[progressDate]||{};
+  const classHour=(lessonEl?.querySelector('[data-progress-field="classHour"]')?.value??currentProgress.classHour??'').trim();
+  const period=(lessonEl?.querySelector('[data-progress-field="period"]')?.value??currentProgress.period??'').trim();
+  const content=(lessonEl?.querySelector('[data-progress-field="content"]')?.value??currentProgress.content??'').trim();
+  const previousDate=Object.keys(progressMap).filter(date=>date<progressDate&&progressMap[date]&&(String(progressMap[date].content||'').trim()||String(progressMap[date].period||'').trim())).sort().pop();
+  const prevRecord=previousDate?progressMap[previousDate]:null;
+  const previousPeriod=prevRecord&&prevRecord.period?String(prevRecord.period).trim():'';
+  const previousContent=prevRecord&&prevRecord.content?String(prevRecord.content).trim():'';
+  let previousText='기록된 이전 진도가 없습니다.';
+  if(previousPeriod&&previousContent){
+    previousText=previousPeriod.startsWith('[')?`${previousPeriod} ${previousContent}`:`[${previousPeriod}] ${previousContent}`;
+  }else if(previousContent){
+    previousText=previousContent;
+  }else if(previousPeriod){
+    previousText=previousPeriod.startsWith('[')?previousPeriod:`[${previousPeriod}]`;
+  }
+  const metaParts=[progressDateLabel(progressDate)];
+  if(classHour)metaParts.push(classHour);
+  if(period)metaParts.push(period);
+  metaParts.push(perspectiveLabel,formationLabel);
+  const grouped={present:[],absent:[],late:[],early:[]};
+  const attendance=ses().attendance||{};
+  (c.students||[]).slice().sort((a,b)=>a.number.localeCompare(b.number)).forEach(s=>{
+    const st=attendance[s.id]||'present';
+    (grouped[st]||grouped.present).push(s);
+  });
+  const detailParts=[['결석','absent'],['지각','late'],['조퇴','early']].filter(([,k])=>grouped[k].length>0).map(([label,k])=>`${label}: ${grouped[k].map(s=>`${s.number} ${s.name}`).join(', ')}`);
+  const nextProgressText=[classHour,period,content].filter(Boolean).join(' · ')||'기록된 당일 진도가 없습니다.';
+  header.innerHTML=`
+    <div class="lesson-print-header-top">
+      <h2 class="lesson-print-title">${esc(c.name)} · 수업 자리배치표</h2>
+      <span class="lesson-print-meta">${metaParts.map(esc).join(' · ')}</span>
+    </div>
+    <div class="lesson-print-attendance">
+      <strong>전체 ${c.students.length}명 · 출석 ${grouped.present.length} · 결석 ${grouped.absent.length} · 지각 ${grouped.late.length} · 조퇴 ${grouped.early.length}</strong>
+      ${detailParts.length?`<span class="lesson-print-attendance-detail">(${esc(detailParts.join(' / '))})</span>`:''}
+    </div>
+    <div class="lesson-print-progress">
+      <span><b>이번 시간 진도</b>${esc(previousText)}</span>
+      <span><b>다음 시간·당일 기록</b>${esc(nextProgressText)}</span>
+    </div>`;
+};
+const applyLessonPrintClasses=(options=lessonPrintOptions)=>{
+  document.body.classList.add('printing-lesson');
+  document.body.classList.toggle('print-scope-full',options.scope==='full');
+  document.body.classList.toggle('print-hide-attendance',!options.showAttendance);
+  document.body.classList.toggle('print-portrait',options.orientation==='portrait');
+  ensureLessonPrintPageStyle(options.orientation);
+  renderLessonPrintHeader(options);
+};
+const clearLessonPrintClasses=()=>{
+  document.body.classList.remove('printing-lesson','print-scope-full','print-hide-attendance','print-portrait');
+  requestAnimationFrame(()=>placeBackdrops($('#seatingGrid'),cls()));
+};
+async function executeLessonPrint(options){
+  closeModal();
+  let feedback=$('#attitudeFeedback');
+  if(feedback)feedback.remove();
+  applyLessonPrintClasses(options);
+  if(document.fullscreenElement){
+    try{await document.exitFullscreen()}catch{}
+  }
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  window.print();
+}
+function openLessonPrintModal(){
+  const c=cls();
+  if(!c)return;
+  const formationLabels={group:'모둠 대형',division:'분단 대형',exam:'시험 대형'};
+  const formationLabel=formationLabels[c.layout?.formation]||'시험 대형';
+  const perspectiveLabel=perspective==='student'?'학생 시점':'선생님 시점';
+  if(document.fullscreenElement||document.body.classList.contains('lesson-focus-mode'))moveModalIntoLesson();
+  modal(`<div class="modal-body print-options-modal">
+    <h2>수업 화면 인쇄 설정</h2>
+    <p>인쇄 범위와 용지 방향을 선택한 뒤 인쇄를 진행하세요.</p>
+    <div class="print-meta-summary">
+      <b>${esc(c.name)}</b><span>·</span><span>${esc(progressDateLabel(progressDate))}</span><span>·</span><span>${esc(perspectiveLabel)}</span><span>·</span><span>${esc(formationLabel)}</span>
+    </div>
+    <div class="print-option-group">
+      <span class="print-option-label">출력 범위</span>
+      <div class="print-radio-grid">
+        <label class="print-radio-card${lessonPrintOptions.scope==='seating'?' is-selected':''}">
+          <input type="radio" name="printScope" value="seating"${lessonPrintOptions.scope==='seating'?' checked':''}>
+          <b>좌석표 전체 화면</b>
+          <span>교실 자리배치표와 상단 요약만 1장에 맞춤 인쇄</span>
+        </label>
+        <label class="print-radio-card${lessonPrintOptions.scope==='full'?' is-selected':''}">
+          <input type="radio" name="printScope" value="full"${lessonPrintOptions.scope==='full'?' checked':''}>
+          <b>진도·출결 요약 포함</b>
+          <span>수업 진도, 출결 요약 카드, 좌석표 모두 인쇄</span>
+        </label>
+      </div>
+    </div>
+    <div class="print-option-group">
+      <span class="print-option-label">용지 방향</span>
+      <div class="print-radio-grid">
+        <label class="print-radio-card${lessonPrintOptions.orientation==='landscape'?' is-selected':''}">
+          <input type="radio" name="printOrientation" value="landscape"${lessonPrintOptions.orientation==='landscape'?' checked':''}>
+          <b>A4 가로 (권장)</b>
+          <span>6열 좌석표와 모둠 배치를 넓고 선명하게 출력</span>
+        </label>
+        <label class="print-radio-card${lessonPrintOptions.orientation==='portrait'?' is-selected':''}">
+          <input type="radio" name="printOrientation" value="portrait"${lessonPrintOptions.orientation==='portrait'?' checked':''}>
+          <b>A4 세로</b>
+          <span>게시판·출석부 철용 세로 방향 출력</span>
+        </label>
+      </div>
+    </div>
+    <label class="print-checkbox-row">
+      <input type="checkbox" id="printShowAttendance"${lessonPrintOptions.showAttendance?' checked':''}>
+      <span>
+        <b>학생 좌석에 당일 출결 상태 표시</b>
+        <small>체크 해제 시 학급 게시판 부착용 순수 좌석표로 인쇄됩니다.</small>
+      </span>
+    </label>
+    <div class="modal-actions">
+      <button type="button" value="cancel" class="secondary-button">취소</button>
+      <button type="button" id="confirmLessonPrint" class="primary-button">🖨 인쇄하기</button>
+    </div>
+  </div>`);
+}
+printButton.onclick=openLessonPrintModal;
+$('#modal').addEventListener('change',e=>{
+  const input=e.target;
+  if(input.name==='printScope'||input.name==='printOrientation'){
+    $$(`input[name="${input.name}"]`,$('#modal')).forEach(radio=>{
+      radio.closest('.print-radio-card')?.classList.toggle('is-selected',radio.checked);
+    });
+  }
+});
+$('#modal').addEventListener('click',e=>{
+  if(!e.target.closest('#confirmLessonPrint'))return;
+  e.preventDefault();
+  const scope=$('input[name="printScope"]:checked',$('#modal'))?.value==='full'?'full':'seating';
+  const orientation=$('input[name="printOrientation"]:checked',$('#modal'))?.value==='portrait'?'portrait':'landscape';
+  const showAttendance=Boolean($('#printShowAttendance')?.checked);
+  lessonPrintOptions={scope,showAttendance,orientation};
+  saveLessonPrintOptions(lessonPrintOptions);
+  executeLessonPrint(lessonPrintOptions);
+});
+window.addEventListener('beforeprint',()=>{
+  if($('#lesson')?.classList.contains('active')&&!document.body.classList.contains('printing-lesson')){
+    applyLessonPrintClasses(lessonPrintOptions);
+  }
+});
+window.addEventListener('afterprint',clearLessonPrintClasses);
 window.addEventListener('resize',()=>{grid($('#adminGrid'),true);grid($('#seatingGrid'))});
 const layoutObserver=new ResizeObserver(()=>{let c=cls();placeBackdrops($('#adminGrid'),c);placeBackdrops($('#seatingGrid'),c)});layoutObserver.observe($('#adminGrid'));layoutObserver.observe($('#seatingGrid'));document.addEventListener('fullscreenchange',()=>requestAnimationFrame(()=>requestAnimationFrame(()=>placeBackdrops($('#seatingGrid'),cls()))));
 

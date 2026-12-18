@@ -271,8 +271,9 @@ body.lesson-focus-mode #lesson .student-card {
   body:not(.sidebar-collapsed) #lesson .mode-switch { order: 1; }
   body:not(.sidebar-collapsed) #lesson .perspective-switch { order: 2; margin-left: auto; }
   body:not(.sidebar-collapsed) #lesson #fullscreenButton { order: 3; }
+  body:not(.sidebar-collapsed) #lesson #lessonPrintButton { order: 4; }
   body:not(.sidebar-collapsed) #lesson #attendanceControls {
-    order: 4;
+    order: 5;
     flex: 1 1 100%;
     width: 100%;
     min-width: 0;
@@ -349,8 +350,9 @@ body.lesson-focus-mode #lesson .student-card {
   #lesson .mode-switch { order: 1; }
   #lesson .perspective-switch { order: 2; margin-left: auto; }
   #lesson #fullscreenButton { order: 3; margin-left: 0; width: auto; flex-shrink: 0; white-space: nowrap; }
+  #lesson #lessonPrintButton { order: 4; margin-left: 0; width: auto; flex-shrink: 0; white-space: nowrap; }
   #lesson #attendanceControls {
-    order: 4;
+    order: 5;
     flex: 1 1 100%;
     width: 100%;
     min-width: 0;
@@ -418,6 +420,7 @@ body.lesson-focus-mode #lesson .student-card {
   #lesson .perspective-switch { order: 3; flex: 1 1 0%; min-width: 0; margin-left: 0; }
   #lesson .perspective-switch button { flex: 1 1 0%; min-width: 0; font-size: var(--font-micro); padding: 0 6px; }
   #lesson #fullscreenButton { order: 4; flex: 0 0 auto; font-size: var(--font-micro); padding: 0 10px; }
+  #lesson #lessonPrintButton { order: 5; flex: 0 0 auto; font-size: var(--font-micro); padding: 0 10px; }
 
   .formation-options { gap: 6px; }
   .formation-options button { padding: 10px 6px; min-height: 62px; }

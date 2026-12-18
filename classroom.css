@@ -481,7 +481,8 @@
   margin-left: 0;
 }
 
-#lesson #fullscreenButton {
+#lesson #fullscreenButton,
+#lesson #lessonPrintButton {
   height: 38px;
   display: inline-flex;
   align-items: center;
