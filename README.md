@@ -578,3 +578,15 @@ Firebase Hosting은 정적 파일을 배포합니다. GitHub의 `main` 브랜치
     - `#lesson #lessonPrintButton` 높이와 반응형 브레이크포인트(`821~1100px`, `<=820px`, `<=560px`) 툴바 래핑 순서(`order`) 조정 및 캐시 버스팅 버전(`?v=20261218.1`) 갱신
 - **검증 결과**:
   - `node --check app.js`: 구문 오류 없이 정상 통과 (exit code 0)
+
+
+## [2026-12-31 11:53] 업데이트 이력 (Commit ID: 1f012ef)
+- **수정 내용**:
+  - **학생별 누적 기록 엑셀 내보내기 `'출석부 출력'` 3번째 시트 추가 (`xlsx-export.js`, `app.js`, `index.html`)**:
+    - `app.js`의 `excelButton.onclick`에서 기존 `rows` 외에 대상 학급별 전체 학생 명단과 조회 기간 내 수업 날짜·교시(`classHour`)·출결 정보를 담은 `attendanceSheets`를 `payload`에 함께 전달하도록 확장 (기존 `기간 요약`, `학생별 상세 기록` 시트 동작 유지)
+    - `xlsx-export.js`에 동적 스타일 레지스트리(`createStyleRegistry`)와 출석부 시트 생성기(`buildAttendanceRegisterSheetXml`)를 구현해 종이 출석부 양식(A열 `월/일` 사선 테두리·`교시`·`교과`·`교사`·출석 번호 `1..N`, 5열 단위 6색 파스텔 배경 순환, 5열/5행 `medium` 구분선, 기본 30열·초과 시 5열 단위 자동 확장, 빈 날짜 슬롯 `/`, `교시` 숫자 자동 추출, `교과`·`교사` 빈칸 유지)을 `sheet3.xml`로 패키징
+    - 상단 제목 행(`<학급명> 출석부 · 조회 기간: <시작일> ~ <종료일> (○ 결석)`)을 포함하고, **결석(`absent`)만 `○`**으로 표기(출석·지각·조퇴 및 삭제된 출결은 빈칸), 다중 학급 선택 시 학급 간 `<rowBreaks>` 페이지 나누기 및 A4 가로 1쪽 폭 맞춤(`fitToWidth="1"`) 인쇄 설정 적용, `attendanceSheets` 미전달 시 `rows` 기반 폴백 지원
+    - `index.html`의 정적 스크립트 캐시 버전(`xlsx-export.js?v=20261231.1`, `app.js?v=20261231.1`) 갱신
+- **검증 결과**:
+  - `node --check app.js`, `xlsx-export.js`, `server.js`, `excel-export.mjs`: 구문 오류 없이 정상 통과
+  - Node.js `.xlsx` 구조 검증(단일 학급·다중 학급·30일 초과 32수업일·`rows` 전용 폴백 4종): 8개 ZIP 엔트리, 3개 시트(`기간 요약`, `학생별 상세 기록`, `출석부 출력`), `styles.xml` 카운트 일치 및 `diagonalUp="1"`, 결석만 `○` 표기, 35열 자동 확장, `<rowBreaks>` 페이지 나누기 모두 정상 통과
