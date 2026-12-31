@@ -182,12 +182,12 @@
       return register(borders, borderMap, xml);
     }
 
-    function addXf({ fontId = 0, fillId = 0, borderId = 0, horizontal = 'center', vertical = 'center', wrapText = false } = {}) {
+    function addXf({ fontId = 0, fillId = 0, borderId = 0, horizontal = 'center', vertical = 'center', wrapText = false, shrinkToFit = false } = {}) {
       const applyFont = fontId ? ' applyFont="1"' : '';
       const applyFill = fillId ? ' applyFill="1"' : '';
       const applyBorder = borderId ? ' applyBorder="1"' : '';
-      const wrapAttr = wrapText ? ' wrapText="1"' : '';
-      const xml = `<xf numFmtId="0" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0"${applyFont}${applyFill}${applyBorder} applyAlignment="1"><alignment horizontal="${horizontal}" vertical="${vertical}"${wrapAttr}/></xf>`;
+      const fitAttr = wrapText ? ' wrapText="1"' : (shrinkToFit ? ' shrinkToFit="1"' : '');
+      const xml = `<xf numFmtId="0" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0"${applyFont}${applyFill}${applyBorder} applyAlignment="1"><alignment horizontal="${horizontal}" vertical="${vertical}"${fitAttr}/></xf>`;
       return register(cellXfs, xfMap, xml);
     }
 
@@ -311,11 +311,11 @@
     const BLOCK_FILLS = ['FFC9D9C8', 'FFE9E7C9', 'FFE2C8E4', 'FFCBE1CE', 'FFEAD6CA', 'FFC3DDF2'];
     const BORDER_DARK = 'FF1E293B';
 
-    const regLabelFont = styles.addFont('<font><b/><sz val="10"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
-    const regDateFont = styles.addFont('<font><b/><sz val="10"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
-    const regNumFont = styles.addFont('<font><b/><sz val="10"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
-    const regMarkFont = styles.addFont('<font><b/><sz val="12"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
-    const regTitleFont = styles.addFont('<font><b/><sz val="11"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
+    const regLabelFont = styles.addFont('<font><b/><sz val="9"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
+    const regDateFont = styles.addFont('<font><b/><sz val="8.5"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
+    const regNumFont = styles.addFont('<font><b/><sz val="9"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
+    const regMarkFont = styles.addFont('<font><b/><sz val="10"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
+    const regTitleFont = styles.addFont('<font><b/><sz val="9"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
 
     const headerBlueFill = styles.addSolidFill(HEADER_BLUE);
     const headerYellowFill = styles.addSolidFill(HEADER_YELLOW);
@@ -328,7 +328,8 @@
       fillId: 0,
       borderId: 0,
       horizontal: 'left',
-      vertical: 'center'
+      vertical: 'center',
+      shrinkToFit: true
     });
 
     const diagBorder = styles.addBorder({
@@ -348,9 +349,9 @@
       wrapText: true
     });
 
-    function gridXf(fontId, fillId, borderOpts) {
+    function gridXf(fontId, fillId, borderOpts, shrinkToFit = false) {
       const borderId = styles.addBorder({ ...borderOpts, color: BORDER_DARK });
-      return styles.addXf({ fontId, fillId, borderId, horizontal: 'center', vertical: 'center' });
+      return styles.addXf({ fontId, fillId, borderId, horizontal: 'center', vertical: 'center', shrinkToFit });
     }
 
     const safeSheets = Array.isArray(sheets) && sheets.length
@@ -391,7 +392,7 @@
       } else {
         titleText = `${baseTitle} · 조회 기간: ${startDate || '-'} ~ ${endDate || '-'} (○ 결석)`;
       }
-      rowsXml.push(rowXml(currentRow, [titleText], titleXf, 24));
+      rowsXml.push(rowXml(currentRow, [titleText], titleXf, 18));
       mergeRefs.push(`A${currentRow}:${lastColName}${currentRow}`);
       currentRow += 1;
 
@@ -408,8 +409,8 @@
           right: (j + 1) % 5 === 0 ? 'medium' : 'thin',
           top: 'medium',
           bottom: 'medium'
-        });
-      }, 30));
+        }, true);
+      }, 24));
       currentRow += 1;
 
       // Header Row 2: 교시
@@ -432,8 +433,8 @@
           right: (j + 1) % 5 === 0 ? 'medium' : 'thin',
           top: 'medium',
           bottom: 'thin'
-        });
-      }, 24));
+        }, true);
+      }, 18));
       currentRow += 1;
 
       // Header Row 3: 교과 (빈칸 유지)
@@ -454,7 +455,7 @@
           top: 'thin',
           bottom: 'thin'
         });
-      }, 22));
+      }, 17));
       currentRow += 1;
 
       // Header Row 4: 교사 (빈칸 유지)
@@ -475,7 +476,7 @@
           top: 'thin',
           bottom: 'medium'
         });
-      }, 22));
+      }, 17));
       currentRow += 1;
 
       // Student rows 1..totalStudentRows
@@ -512,7 +513,7 @@
             top: topStyle,
             bottom: bottomStyle
           });
-        }, 20));
+        }, 15.5));
         currentRow += 1;
       }
 
@@ -536,14 +537,13 @@
     return [
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
-      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>',
       `<sheetViews><sheetView workbookViewId="0">${paneXml}</sheetView></sheetViews>`,
-      '<sheetFormatPr defaultRowHeight="20"/>',
-      `<cols><col min="1" max="1" width="6.5" customWidth="1"/><col min="2" max="${SLOTS_PER_PAGE + 1}" width="4.4" customWidth="1"/></cols>`,
+      '<sheetFormatPr defaultRowHeight="15.5"/>',
+      `<cols><col min="1" max="1" width="4.5" customWidth="1"/><col min="2" max="${SLOTS_PER_PAGE + 1}" width="2.9" customWidth="1"/></cols>`,
       `<sheetData>${rowsXml.join('')}</sheetData>`,
       mergeCellsXml,
       '<pageMargins left="0.3" right="0.3" top="0.3" bottom="0.3" header="0.2" footer="0.2"/>',
-      `<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="${pageBlocks.length === 1 ? 1 : 0}"/>`,
+      '<pageSetup paperSize="9" orientation="portrait" scale="100"/>',
       rowBreaksXml,
       '</worksheet>'
     ].join('');
