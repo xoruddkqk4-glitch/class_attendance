@@ -590,3 +590,15 @@ Firebase Hosting은 정적 파일을 배포합니다. GitHub의 `main` 브랜치
 - **검증 결과**:
   - `node --check app.js`, `xlsx-export.js`, `server.js`, `excel-export.mjs`: 구문 오류 없이 정상 통과
   - Node.js `.xlsx` 구조 검증(단일 학급·다중 학급·30일 초과 32수업일·`rows` 전용 폴백 4종): 8개 ZIP 엔트리, 3개 시트(`기간 요약`, `학생별 상세 기록`, `출석부 출력`), `styles.xml` 카운트 일치 및 `diagonalUp="1"`, 결석만 `○` 표기, 35열 자동 확장, `<rowBreaks>` 페이지 나누기 모두 정상 통과
+
+
+## [2026-12-31 12:00] 업데이트 이력 (Commit ID: d94392c)
+- **수정 내용**:
+  - **출석부 출력 시트 A4 세로 출력 및 4주(20일) 단위 페이지 분할 (`xlsx-export.js`, `index.html`)**:
+    - `buildAttendanceRegisterSheetXml`의 페이지당 날짜 슬롯을 `SLOTS_PER_PAGE = 20`(4주 × 5일 = 4색 파스텔 블록, `A..U`열)으로 고정하고, 수업일이 20일을 초과하거나 다중 학급을 내보낼 때 세로로 블록을 분할해 `<rowBreaks>` 수동 페이지 나누기 삽입
+    - 2페이지 이상으로 분할되는 학급의 상단 제목 행에 `(1/2쪽 · 3/1~3/20)` 형태로 쪽 번호와 해당 면의 날짜 범위 표기 추가
+    - 인쇄 설정을 A4 세로(`orientation="portrait"`), 가로 1쪽 폭 맞춤(`fitToWidth="1"`, 단일 페이지 `fitToHeight="1"` / 다중 페이지 `fitToHeight="0"`), 여백 `0.3"` 및 날짜 열 너비 `4.4`로 조정
+    - `index.html`의 `xlsx-export.js` 캐시 버전을 `?v=20261231.2`로 갱신
+- **검증 결과**:
+  - `node --check app.js`, `xlsx-export.js`, `server.js`, `excel-export.mjs`: 구문 오류 없이 정상 통과
+  - Node.js `.xlsx` 구조 검증(1학급 12일 1쪽·25일 2쪽·45일 3쪽·2학급 3쪽 4종): `orientation="portrait"`, `A..U` 20일 열 고정, 분할 페이지 제목·결석 `○` 좌표·`<rowBreaks>` 및 `styles.xml` 카운트 일치 모두 정상 통과
