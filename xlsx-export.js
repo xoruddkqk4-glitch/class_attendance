@@ -123,37 +123,412 @@
     ].join('');
   }
 
-  function buildStylesXml() {
-    return [
-      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
-      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
-      '<fonts count="4">',
+  function createStyleRegistry() {
+    const fonts = [
       '<font><sz val="11"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>',
       '<font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Malgun Gothic"/></font>',
       '<font><i/><sz val="10"/><color rgb="FF526071"/><name val="Malgun Gothic"/></font>',
-      '<font><b/><sz val="11"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>',
-      '</fonts>',
-      '<fills count="4">',
+      '<font><b/><sz val="11"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>'
+    ];
+    const fills = [
       '<fill><patternFill patternType="none"/></fill>',
       '<fill><patternFill patternType="gray125"/></fill>',
       '<fill><patternFill patternType="solid"><fgColor rgb="FF4F46E5"/><bgColor indexed="64"/></patternFill></fill>',
-      '<fill><patternFill patternType="solid"><fgColor rgb="FFEEF0FF"/><bgColor indexed="64"/></patternFill></fill>',
-      '</fills>',
-      '<borders count="2">',
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFEEF0FF"/><bgColor indexed="64"/></patternFill></fill>'
+    ];
+    const borders = [
       '<border><left/><right/><top/><bottom/><diagonal/></border>',
-      '<border><left style="thin"><color rgb="FFE2E8F0"/></left><right style="thin"><color rgb="FFE2E8F0"/></right><top style="thin"><color rgb="FFE2E8F0"/></top><bottom style="thin"><color rgb="FFE2E8F0"/></bottom><diagonal/></border>',
-      '</borders>',
-      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>',
-      '<cellXfs count="6">',
+      '<border><left style="thin"><color rgb="FFE2E8F0"/></left><right style="thin"><color rgb="FFE2E8F0"/></right><top style="thin"><color rgb="FFE2E8F0"/></top><bottom style="thin"><color rgb="FFE2E8F0"/></bottom><diagonal/></border>'
+    ];
+    const cellXfs = [
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
       '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>',
       '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>',
       '<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>',
-      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
-      '</cellXfs>',
-      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>',
-      '</styleSheet>'
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+    ];
+
+    const fontMap = new Map(fonts.map((xml, idx) => [xml, idx]));
+    const fillMap = new Map(fills.map((xml, idx) => [xml, idx]));
+    const borderMap = new Map(borders.map((xml, idx) => [xml, idx]));
+    const xfMap = new Map(cellXfs.map((xml, idx) => [xml, idx]));
+
+    function register(list, map, xml) {
+      if (map.has(xml)) return map.get(xml);
+      const idx = list.length;
+      list.push(xml);
+      map.set(xml, idx);
+      return idx;
+    }
+
+    function addFont(xml) {
+      return register(fonts, fontMap, xml);
+    }
+
+    function addSolidFill(argb) {
+      const xml = `<fill><patternFill patternType="solid"><fgColor rgb="${argb}"/><bgColor indexed="64"/></patternFill></fill>`;
+      return register(fills, fillMap, xml);
+    }
+
+    function sideXml(tag, style, color) {
+      return style ? `<${tag} style="${style}"><color rgb="${color}"/></${tag}>` : `<${tag}/>`;
+    }
+
+    function addBorder({ left, right, top, bottom, diagonalUp, color = 'FF1E293B' } = {}) {
+      const diagAttr = diagonalUp ? ' diagonalUp="1"' : '';
+      const diagStyle = diagonalUp ? (typeof diagonalUp === 'string' ? diagonalUp : 'thin') : null;
+      const xml = `<border${diagAttr}>${sideXml('left', left, color)}${sideXml('right', right, color)}${sideXml('top', top, color)}${sideXml('bottom', bottom, color)}${sideXml('diagonal', diagStyle, color)}</border>`;
+      return register(borders, borderMap, xml);
+    }
+
+    function addXf({ fontId = 0, fillId = 0, borderId = 0, horizontal = 'center', vertical = 'center', wrapText = false } = {}) {
+      const applyFont = fontId ? ' applyFont="1"' : '';
+      const applyFill = fillId ? ' applyFill="1"' : '';
+      const applyBorder = borderId ? ' applyBorder="1"' : '';
+      const wrapAttr = wrapText ? ' wrapText="1"' : '';
+      const xml = `<xf numFmtId="0" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0"${applyFont}${applyFill}${applyBorder} applyAlignment="1"><alignment horizontal="${horizontal}" vertical="${vertical}"${wrapAttr}/></xf>`;
+      return register(cellXfs, xfMap, xml);
+    }
+
+    function toXml() {
+      return [
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+        `<fonts count="${fonts.length}">${fonts.join('')}</fonts>`,
+        `<fills count="${fills.length}">${fills.join('')}</fills>`,
+        `<borders count="${borders.length}">${borders.join('')}</borders>`,
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>',
+        `<cellXfs count="${cellXfs.length}">${cellXfs.join('')}</cellXfs>`,
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>',
+        '</styleSheet>'
+      ].join('');
+    }
+
+    return { addFont, addSolidFill, addBorder, addXf, toXml };
+  }
+
+  function formatMonthDay(dateStr) {
+    const match = String(dateStr || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (match) return `${Number(match[2])}/${Number(match[3])}`;
+    return String(dateStr || '');
+  }
+
+  function formatClassHour(raw) {
+    return String(raw ?? '').trim().replace(/\s*교시$/u, '').trim();
+  }
+
+  function resolveStudentRows(students) {
+    const safeStudents = Array.isArray(students) ? students.filter(s => s && typeof s === 'object') : [];
+    const byRowNo = new Map();
+    const parsedNums = safeStudents.map(s => {
+      const str = String(s.number || '').trim();
+      if (!str) return NaN;
+      const tail = str.length >= 2 ? str.slice(-2) : str;
+      return /^\d+$/.test(tail) ? parseInt(tail, 10) : NaN;
+    });
+    const allValidUnique =
+      safeStudents.length > 0 &&
+      parsedNums.every(n => Number.isInteger(n) && n >= 1 && n <= 99) &&
+      new Set(parsedNums).size === safeStudents.length;
+
+    let maxNo = 0;
+    if (allValidUnique) {
+      safeStudents.forEach((s, idx) => {
+        const no = parsedNums[idx];
+        byRowNo.set(no, s);
+        if (no > maxNo) maxNo = no;
+      });
+    } else {
+      const sorted = safeStudents.slice().sort(
+        (a, b) => String(a.number || '').localeCompare(String(b.number || '')) || String(a.name || '').localeCompare(String(b.name || ''), 'ko')
+      );
+      sorted.forEach((s, idx) => {
+        const no = idx + 1;
+        byRowNo.set(no, s);
+      });
+      maxNo = sorted.length;
+    }
+
+    const totalStudentRows = Math.max(20, Math.ceil(Math.max(maxNo, 1) / 5) * 5);
+    return { byRowNo, totalStudentRows };
+  }
+
+  function deriveAttendanceSheetsFromRows(safeRows, fallbackClassName) {
+    const classMap = new Map();
+    for (const row of safeRows) {
+      if (!row || typeof row !== 'object') continue;
+      const classKey = String(row.classId || row.className || fallbackClassName || '학급');
+      let entry = classMap.get(classKey);
+      if (!entry) {
+        entry = {
+          classId: String(row.classId || ''),
+          className: String(row.className || fallbackClassName || '출석부'),
+          studentsMap: new Map(),
+          lessonsMap: new Map()
+        };
+        classMap.set(classKey, entry);
+      }
+      const studentId = String(row.studentId || row.number || row.name || '');
+      if (studentId && !entry.studentsMap.has(studentId)) {
+        entry.studentsMap.set(studentId, {
+          id: studentId,
+          number: String(row.number || ''),
+          name: String(row.name || '')
+        });
+      }
+      const date = String(row.date || '');
+      if (date) {
+        let lesson = entry.lessonsMap.get(date);
+        if (!lesson) {
+          lesson = { date, classHour: '', attendance: {}, deletedAttendance: {} };
+          entry.lessonsMap.set(date, lesson);
+        }
+        const attKey = classifyAttendance(row);
+        if (studentId && attKey) {
+          lesson.attendance[studentId] = attKey;
+        }
+      }
+    }
+
+    if (!classMap.size) {
+      return [{ classId: '', className: fallbackClassName || '출석부', students: [], lessons: [] }];
+    }
+
+    return [...classMap.values()].map(entry => ({
+      classId: entry.classId,
+      className: entry.className,
+      students: [...entry.studentsMap.values()],
+      lessons: [...entry.lessonsMap.values()].sort((a, b) => a.date.localeCompare(b.date))
+    }));
+  }
+
+  function buildAttendanceRegisterSheetXml({ sheets, fallbackClassName, startDate, endDate, styles }) {
+    const HEADER_BLUE = 'FFBDD7EE';
+    const HEADER_YELLOW = 'FFE8E6BE';
+    const HEADER_WHITE = 'FFF1F5F9';
+    const NUMBER_CREAM = 'FFECEAD0';
+    const BLOCK_FILLS = ['FFC9D9C8', 'FFE9E7C9', 'FFE2C8E4', 'FFCBE1CE', 'FFEAD6CA', 'FFC3DDF2'];
+    const BORDER_DARK = 'FF1E293B';
+
+    const regLabelFont = styles.addFont('<font><b/><sz val="10"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
+    const regDateFont = styles.addFont('<font><b/><sz val="10"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
+    const regNumFont = styles.addFont('<font><b/><sz val="10"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
+    const regMarkFont = styles.addFont('<font><b/><sz val="12"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
+    const regTitleFont = styles.addFont('<font><b/><sz val="11"/><color rgb="FF1E293B"/><name val="Malgun Gothic"/></font>');
+
+    const headerBlueFill = styles.addSolidFill(HEADER_BLUE);
+    const headerYellowFill = styles.addSolidFill(HEADER_YELLOW);
+    const headerWhiteFill = styles.addSolidFill(HEADER_WHITE);
+    const numberCreamFill = styles.addSolidFill(NUMBER_CREAM);
+    const blockFills = BLOCK_FILLS.map(argb => styles.addSolidFill(argb));
+
+    const titleXf = styles.addXf({
+      fontId: regTitleFont,
+      fillId: 0,
+      borderId: 0,
+      horizontal: 'left',
+      vertical: 'center'
+    });
+
+    const diagBorder = styles.addBorder({
+      left: 'medium',
+      right: 'medium',
+      top: 'medium',
+      bottom: 'medium',
+      diagonalUp: true,
+      color: BORDER_DARK
+    });
+    const diagXf = styles.addXf({
+      fontId: regLabelFont,
+      fillId: headerBlueFill,
+      borderId: diagBorder,
+      horizontal: 'center',
+      vertical: 'center',
+      wrapText: true
+    });
+
+    function gridXf(fontId, fillId, borderOpts) {
+      const borderId = styles.addBorder({ ...borderOpts, color: BORDER_DARK });
+      return styles.addXf({ fontId, fillId, borderId, horizontal: 'center', vertical: 'center' });
+    }
+
+    const safeSheets = Array.isArray(sheets) && sheets.length
+      ? sheets
+      : [{ classId: '', className: fallbackClassName || '출석부', students: [], lessons: [] }];
+
+    const maxLessons = Math.max(0, ...safeSheets.map(s => (Array.isArray(s.lessons) ? s.lessons.length : 0)));
+    const totalSlots = Math.max(30, Math.ceil(maxLessons / 5) * 5);
+    const lastColName = columnName(totalSlots);
+
+    const rowsXml = [];
+    const mergeRefs = [];
+    const rowBreakIds = [];
+    let currentRow = 1;
+
+    safeSheets.forEach((sheet, sheetIndex) => {
+      const lessons = Array.isArray(sheet.lessons)
+        ? sheet.lessons.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
+        : [];
+      const { byRowNo, totalStudentRows } = resolveStudentRows(sheet.students);
+
+      // Title row
+      const titleText = `${sheet.className || fallbackClassName || '학급'} 출석부 · 조회 기간: ${startDate || '-'} ~ ${endDate || '-'} (○ 결석)`;
+      rowsXml.push(rowXml(currentRow, [titleText], titleXf, 24));
+      mergeRefs.push(`A${currentRow}:${lastColName}${currentRow}`);
+      currentRow += 1;
+
+      // Header Row 1: 월/일
+      const dateRowValues = ['월   \n   일'];
+      for (let j = 0; j < totalSlots; j++) {
+        dateRowValues.push(lessons[j] ? formatMonthDay(lessons[j].date) : '/');
+      }
+      rowsXml.push(rowXml(currentRow, dateRowValues, col => {
+        if (col === 0) return diagXf;
+        const j = col - 1;
+        return gridXf(regDateFont, headerBlueFill, {
+          left: j % 5 === 0 ? 'medium' : 'thin',
+          right: (j + 1) % 5 === 0 ? 'medium' : 'thin',
+          top: 'medium',
+          bottom: 'medium'
+        });
+      }, 30));
+      currentRow += 1;
+
+      // Header Row 2: 교시
+      const hourRowValues = ['교시'];
+      for (let j = 0; j < totalSlots; j++) {
+        hourRowValues.push(lessons[j] ? formatClassHour(lessons[j].classHour) : '');
+      }
+      rowsXml.push(rowXml(currentRow, hourRowValues, col => {
+        if (col === 0) {
+          return gridXf(regLabelFont, headerBlueFill, {
+            left: 'medium',
+            right: 'medium',
+            top: 'medium',
+            bottom: 'thin'
+          });
+        }
+        const j = col - 1;
+        return gridXf(regDateFont, headerYellowFill, {
+          left: j % 5 === 0 ? 'medium' : 'thin',
+          right: (j + 1) % 5 === 0 ? 'medium' : 'thin',
+          top: 'medium',
+          bottom: 'thin'
+        });
+      }, 24));
+      currentRow += 1;
+
+      // Header Row 3: 교과 (빈칸 유지)
+      const subjectRowValues = ['교과', ...new Array(totalSlots).fill('')];
+      rowsXml.push(rowXml(currentRow, subjectRowValues, col => {
+        if (col === 0) {
+          return gridXf(regLabelFont, headerBlueFill, {
+            left: 'medium',
+            right: 'medium',
+            top: 'thin',
+            bottom: 'thin'
+          });
+        }
+        const j = col - 1;
+        return gridXf(regDateFont, headerYellowFill, {
+          left: j % 5 === 0 ? 'medium' : 'thin',
+          right: (j + 1) % 5 === 0 ? 'medium' : 'thin',
+          top: 'thin',
+          bottom: 'thin'
+        });
+      }, 22));
+      currentRow += 1;
+
+      // Header Row 4: 교사 (빈칸 유지)
+      const teacherRowValues = ['교사', ...new Array(totalSlots).fill('')];
+      rowsXml.push(rowXml(currentRow, teacherRowValues, col => {
+        if (col === 0) {
+          return gridXf(regLabelFont, headerBlueFill, {
+            left: 'medium',
+            right: 'medium',
+            top: 'thin',
+            bottom: 'medium'
+          });
+        }
+        const j = col - 1;
+        return gridXf(regDateFont, headerWhiteFill, {
+          left: j % 5 === 0 ? 'medium' : 'thin',
+          right: (j + 1) % 5 === 0 ? 'medium' : 'thin',
+          top: 'thin',
+          bottom: 'medium'
+        });
+      }, 22));
+      currentRow += 1;
+
+      // Student rows 1..totalStudentRows
+      for (let i = 1; i <= totalStudentRows; i++) {
+        const topStyle = (i === 1 || (i - 1) % 5 === 0) ? 'medium' : 'thin';
+        const bottomStyle = (i % 5 === 0 || i === totalStudentRows) ? 'medium' : 'thin';
+        const student = byRowNo.get(i);
+        const studentRowValues = [i];
+
+        for (let j = 0; j < totalSlots; j++) {
+          const lesson = lessons[j];
+          let mark = '';
+          if (student && lesson && !lesson.deletedAttendance?.[student.id]) {
+            const attKey = classifyAttendance({ attendanceKey: lesson.attendance?.[student.id] });
+            if (attKey === 'absent') mark = '○';
+          }
+          studentRowValues.push(mark);
+        }
+
+        rowsXml.push(rowXml(currentRow, studentRowValues, col => {
+          if (col === 0) {
+            return gridXf(regNumFont, numberCreamFill, {
+              left: 'medium',
+              right: 'medium',
+              top: topStyle,
+              bottom: bottomStyle
+            });
+          }
+          const j = col - 1;
+          const blockFillId = blockFills[Math.floor(j / 5) % blockFills.length];
+          return gridXf(regMarkFont, blockFillId, {
+            left: j % 5 === 0 ? 'medium' : 'thin',
+            right: (j + 1) % 5 === 0 ? 'medium' : 'thin',
+            top: topStyle,
+            bottom: bottomStyle
+          });
+        }, 20));
+        currentRow += 1;
+      }
+
+      if (sheetIndex < safeSheets.length - 1) {
+        rowBreakIds.push(currentRow - 1);
+      }
+    });
+
+    const paneXml = safeSheets.length === 1
+      ? '<pane xSplit="1" ySplit="5" topLeftCell="B6" activePane="bottomRight" state="frozen"/>'
+      : '<pane xSplit="1" topLeftCell="B1" activePane="topRight" state="frozen"/>';
+
+    const mergeCellsXml = mergeRefs.length
+      ? `<mergeCells count="${mergeRefs.length}">${mergeRefs.map(ref => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`
+      : '';
+
+    const rowBreaksXml = rowBreakIds.length
+      ? `<rowBreaks count="${rowBreakIds.length}" manualBreakCount="${rowBreakIds.length}">${rowBreakIds.map(id => `<brk id="${id}" max="16383" man="1"/>`).join('')}</rowBreaks>`
+      : '';
+
+    return [
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>',
+      `<sheetViews><sheetView workbookViewId="0">${paneXml}</sheetView></sheetViews>`,
+      '<sheetFormatPr defaultRowHeight="20"/>',
+      `<cols><col min="1" max="1" width="6.5" customWidth="1"/><col min="2" max="${totalSlots + 1}" width="4.6" customWidth="1"/></cols>`,
+      `<sheetData>${rowsXml.join('')}</sheetData>`,
+      mergeCellsXml,
+      '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>',
+      `<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="${safeSheets.length === 1 ? 1 : 0}"/>`,
+      rowBreaksXml,
+      '</worksheet>'
     ].join('');
   }
 
@@ -240,7 +615,7 @@
     return output;
   }
 
-  function buildAttendanceWorkbookBytes({ className = '', startDate = '', endDate = '', rows = [] } = {}) {
+  function buildAttendanceWorkbookBytes({ className = '', startDate = '', endDate = '', rows = [], attendanceSheets = null } = {}) {
     const safeRows = Array.isArray(rows) ? rows : [];
     const byStudent = new Map();
     const seenLegacyAttendance = new Set();
@@ -327,6 +702,19 @@
       centerCols: [0, 1, 2, 3, 4, 5, 7]
     });
 
+    const styles = createStyleRegistry();
+    const registerSheets = Array.isArray(attendanceSheets) && attendanceSheets.length
+      ? attendanceSheets
+      : deriveAttendanceSheetsFromRows(safeRows, className);
+
+    const sheet3Xml = buildAttendanceRegisterSheetXml({
+      sheets: registerSheets,
+      fallbackClassName: className,
+      startDate,
+      endDate,
+      styles
+    });
+
     const contentTypesXml = [
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
@@ -335,6 +723,7 @@
       '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
       '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>',
       '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>',
+      '<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>',
       '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
       '</Types>'
     ].join('');
@@ -352,6 +741,7 @@
       '<sheets>',
       '<sheet name="기간 요약" sheetId="1" r:id="rId1"/>',
       '<sheet name="학생별 상세 기록" sheetId="2" r:id="rId2"/>',
+      '<sheet name="출석부 출력" sheetId="3" r:id="rId3"/>',
       '</sheets>',
       '</workbook>'
     ].join('');
@@ -361,7 +751,8 @@
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>',
       '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>',
-      '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
+      '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>',
+      '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
       '</Relationships>'
     ].join('');
 
@@ -370,9 +761,10 @@
       { name: '_rels/.rels', data: rootRelsXml },
       { name: 'xl/workbook.xml', data: workbookXml },
       { name: 'xl/_rels/workbook.xml.rels', data: workbookRelsXml },
-      { name: 'xl/styles.xml', data: buildStylesXml() },
+      { name: 'xl/styles.xml', data: styles.toXml() },
       { name: 'xl/worksheets/sheet1.xml', data: sheet1Xml },
-      { name: 'xl/worksheets/sheet2.xml', data: sheet2Xml }
+      { name: 'xl/worksheets/sheet2.xml', data: sheet2Xml },
+      { name: 'xl/worksheets/sheet3.xml', data: sheet3Xml }
     ]);
   }
 
