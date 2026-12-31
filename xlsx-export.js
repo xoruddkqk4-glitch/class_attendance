@@ -357,31 +357,48 @@
       ? sheets
       : [{ classId: '', className: fallbackClassName || '출석부', students: [], lessons: [] }];
 
-    const maxLessons = Math.max(0, ...safeSheets.map(s => (Array.isArray(s.lessons) ? s.lessons.length : 0)));
-    const totalSlots = Math.max(30, Math.ceil(maxLessons / 5) * 5);
-    const lastColName = columnName(totalSlots);
+    const SLOTS_PER_PAGE = 20;
+    const lastColName = columnName(SLOTS_PER_PAGE);
+
+    const pageBlocks = [];
+    safeSheets.forEach(sheet => {
+      const lessons = Array.isArray(sheet.lessons)
+        ? sheet.lessons.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
+        : [];
+      const { byRowNo, totalStudentRows } = resolveStudentRows(sheet.students);
+      const pageCount = Math.max(1, Math.ceil(lessons.length / SLOTS_PER_PAGE));
+
+      for (let pageIdx = 0; pageIdx < pageCount; pageIdx++) {
+        const chunkLessons = lessons.slice(pageIdx * SLOTS_PER_PAGE, (pageIdx + 1) * SLOTS_PER_PAGE);
+        pageBlocks.push({ sheet, chunkLessons, pageIdx, pageCount, byRowNo, totalStudentRows });
+      }
+    });
 
     const rowsXml = [];
     const mergeRefs = [];
     const rowBreakIds = [];
     let currentRow = 1;
 
-    safeSheets.forEach((sheet, sheetIndex) => {
-      const lessons = Array.isArray(sheet.lessons)
-        ? sheet.lessons.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
-        : [];
-      const { byRowNo, totalStudentRows } = resolveStudentRows(sheet.students);
-
+    pageBlocks.forEach(({ sheet, chunkLessons, pageIdx, pageCount, byRowNo, totalStudentRows }, blockIdx) => {
       // Title row
-      const titleText = `${sheet.className || fallbackClassName || '학급'} 출석부 · 조회 기간: ${startDate || '-'} ~ ${endDate || '-'} (○ 결석)`;
+      const baseTitle = `${sheet.className || fallbackClassName || '학급'} 출석부`;
+      let titleText;
+      if (pageCount > 1) {
+        const firstMD = chunkLessons[0] ? formatMonthDay(chunkLessons[0].date) : '';
+        const lastMD = chunkLessons[chunkLessons.length - 1] ? formatMonthDay(chunkLessons[chunkLessons.length - 1].date) : '';
+        const rangeLabel = firstMD ? (firstMD === lastMD ? ` · ${firstMD}` : ` · ${firstMD}~${lastMD}`) : '';
+        titleText = `${baseTitle} (${pageIdx + 1}/${pageCount}쪽${rangeLabel}) · 조회 기간: ${startDate || '-'} ~ ${endDate || '-'} (○ 결석)`;
+      } else {
+        titleText = `${baseTitle} · 조회 기간: ${startDate || '-'} ~ ${endDate || '-'} (○ 결석)`;
+      }
       rowsXml.push(rowXml(currentRow, [titleText], titleXf, 24));
       mergeRefs.push(`A${currentRow}:${lastColName}${currentRow}`);
       currentRow += 1;
 
       // Header Row 1: 월/일
       const dateRowValues = ['월   \n   일'];
-      for (let j = 0; j < totalSlots; j++) {
-        dateRowValues.push(lessons[j] ? formatMonthDay(lessons[j].date) : '/');
+      for (let j = 0; j < SLOTS_PER_PAGE; j++) {
+        dateRowValues.push(chunkLessons[j] ? formatMonthDay(chunkLessons[j].date) : '/');
       }
       rowsXml.push(rowXml(currentRow, dateRowValues, col => {
         if (col === 0) return diagXf;
@@ -397,8 +414,8 @@
 
       // Header Row 2: 교시
       const hourRowValues = ['교시'];
-      for (let j = 0; j < totalSlots; j++) {
-        hourRowValues.push(lessons[j] ? formatClassHour(lessons[j].classHour) : '');
+      for (let j = 0; j < SLOTS_PER_PAGE; j++) {
+        hourRowValues.push(chunkLessons[j] ? formatClassHour(chunkLessons[j].classHour) : '');
       }
       rowsXml.push(rowXml(currentRow, hourRowValues, col => {
         if (col === 0) {
@@ -420,7 +437,7 @@
       currentRow += 1;
 
       // Header Row 3: 교과 (빈칸 유지)
-      const subjectRowValues = ['교과', ...new Array(totalSlots).fill('')];
+      const subjectRowValues = ['교과', ...new Array(SLOTS_PER_PAGE).fill('')];
       rowsXml.push(rowXml(currentRow, subjectRowValues, col => {
         if (col === 0) {
           return gridXf(regLabelFont, headerBlueFill, {
@@ -441,7 +458,7 @@
       currentRow += 1;
 
       // Header Row 4: 교사 (빈칸 유지)
-      const teacherRowValues = ['교사', ...new Array(totalSlots).fill('')];
+      const teacherRowValues = ['교사', ...new Array(SLOTS_PER_PAGE).fill('')];
       rowsXml.push(rowXml(currentRow, teacherRowValues, col => {
         if (col === 0) {
           return gridXf(regLabelFont, headerBlueFill, {
@@ -468,8 +485,8 @@
         const student = byRowNo.get(i);
         const studentRowValues = [i];
 
-        for (let j = 0; j < totalSlots; j++) {
-          const lesson = lessons[j];
+        for (let j = 0; j < SLOTS_PER_PAGE; j++) {
+          const lesson = chunkLessons[j];
           let mark = '';
           if (student && lesson && !lesson.deletedAttendance?.[student.id]) {
             const attKey = classifyAttendance({ attendanceKey: lesson.attendance?.[student.id] });
@@ -499,12 +516,12 @@
         currentRow += 1;
       }
 
-      if (sheetIndex < safeSheets.length - 1) {
+      if (blockIdx < pageBlocks.length - 1) {
         rowBreakIds.push(currentRow - 1);
       }
     });
 
-    const paneXml = safeSheets.length === 1
+    const paneXml = pageBlocks.length === 1
       ? '<pane xSplit="1" ySplit="5" topLeftCell="B6" activePane="bottomRight" state="frozen"/>'
       : '<pane xSplit="1" topLeftCell="B1" activePane="topRight" state="frozen"/>';
 
@@ -522,11 +539,11 @@
       '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>',
       `<sheetViews><sheetView workbookViewId="0">${paneXml}</sheetView></sheetViews>`,
       '<sheetFormatPr defaultRowHeight="20"/>',
-      `<cols><col min="1" max="1" width="6.5" customWidth="1"/><col min="2" max="${totalSlots + 1}" width="4.6" customWidth="1"/></cols>`,
+      `<cols><col min="1" max="1" width="6.5" customWidth="1"/><col min="2" max="${SLOTS_PER_PAGE + 1}" width="4.4" customWidth="1"/></cols>`,
       `<sheetData>${rowsXml.join('')}</sheetData>`,
       mergeCellsXml,
-      '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>',
-      `<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="${safeSheets.length === 1 ? 1 : 0}"/>`,
+      '<pageMargins left="0.3" right="0.3" top="0.3" bottom="0.3" header="0.2" footer="0.2"/>',
+      `<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="${pageBlocks.length === 1 ? 1 : 0}"/>`,
       rowBreaksXml,
       '</worksheet>'
     ].join('');
