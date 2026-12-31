@@ -602,3 +602,16 @@ Firebase Hosting은 정적 파일을 배포합니다. GitHub의 `main` 브랜치
 - **검증 결과**:
   - `node --check app.js`, `xlsx-export.js`, `server.js`, `excel-export.mjs`: 구문 오류 없이 정상 통과
   - Node.js `.xlsx` 구조 검증(1학급 12일 1쪽·25일 2쪽·45일 3쪽·2학급 3쪽 4종): `orientation="portrait"`, `A..U` 20일 열 고정, 분할 페이지 제목·결석 `○` 좌표·`<rowBreaks>` 및 `styles.xml` 카운트 일치 모두 정상 통과
+
+
+## [2026-12-31 14:43] 업데이트 이력 (Commit ID: be94202)
+- **수정 내용**:
+  - **출석부 출력 시트 A4 용지 유지 및 B5 출석부 크기 비율(가로 약 2/3 · 세로 축소) 적용 (`xlsx-export.js`, `index.html`)**:
+    - `createStyleRegistry().addXf()`에 `shrinkToFit` 옵션을 추가해 좁아진 날짜·교시·제목 셀의 글자 잘림 방지
+    - 열 너비를 A열 `6.5 → 4.5`, 날짜열(`B..U`, 20일) `4.4 → 2.9`로 조정해 4주(20일) 총 가로 길이를 `94.5 → 62.5`(약 2/3, 실제 B5 출석부 폭 수준)로 축소
+    - B5 세로 비율에 맞춰 행 높이(제목 `18`, `월/일` `24`, `교시` `18`, `교과`/`교사` `17`, 학생 행 `15.5`, `defaultRowHeight="15.5"`) 및 폰트 크기(라벨·번호·제목 `9pt`, 날짜·교시 `8.5pt`, 결석 `○` `10pt`) 최적화
+    - 출력 용지는 A4 세로(`paperSize="9"`, `orientation="portrait"`)를 유지하되 `fitToPage="1"`을 제거하고 `scale="100"` 실측 배율·좌측 상단 정렬을 적용해 뷰어/프린터의 임의 확대 방지
+    - `index.html`의 `xlsx-export.js` 캐시 버전을 `?v=20261231.3`으로 갱신
+- **검증 결과**:
+  - `node --check app.js`, `xlsx-export.js`, `server.js`, `excel-export.mjs`: 구문 오류 없이 정상 통과
+  - Node.js `.xlsx` 구조 검증(단일·25일 다중 페이지): 열 너비(`4.5`/`2.9`), 행 높이(`18`/`24`/`18`/`17`/`15.5`), `scale="100"` 및 `fitToPage` 제거, `shrinkToFit="1"`·`diagonalUp="1"`·폰트 크기·`styles.xml` 카운트 일치, 20일 `<rowBreaks>` 및 결석 `○` 표기 정상 통과
